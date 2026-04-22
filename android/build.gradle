@@ -1,0 +1,93 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        //推送依赖的仓库
+        maven { url "https://mirrors.tencent.com/nexus/repository/maven-public/" }
+        // 配置HMS Core SDK的Maven仓地址。
+        maven {url 'https://developer.huawei.com/repo/'}
+        maven {url 'https://developer.hihonor.com/repo'}
+    }
+    dependencies {
+        // classpath 'com.android.tools.build:gradle:8.3.0'
+        classpath 'com.android.tools.build:gradle:8.6.0'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0" // 如果用 kotlin，也要匹配版本
+        //推送配置
+        classpath 'com.huawei.agconnect:agcp:1.9.1.300'  // 1.6.0.300 ，1.9.1.300
+        classpath 'com.hihonor.mcs:asplugin:2.0.1.300' 
+        // 海外手机配置FCM
+        // classpath 'com.google.gms:google-services:4.3.15'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        // 裁剪依赖
+        maven { url 'https://jitpack.io' }
+        //推送依赖的仓库
+        maven { url 'https://developer.huawei.com/repo/' }
+        maven { url 'https://developer.hihonor.com/repo' }
+        maven { url "https://mirrors.tencent.com/nexus/repository/maven-public/" }
+        // GitHub 镜像（用于 media_kit）
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+    }
+     subprojects {
+        afterEvaluate { project ->
+            if (project.hasProperty('android')) {
+                project.android {
+                    if (namespace == null) {
+                        namespace project.group
+                    }
+                }
+            }
+        }
+    }
+}
+
+rootProject.buildDir = "../build"
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    configurations.all {
+    resolutionStrategy {
+        // 崩溃原因1.12.0,有点旧没有新方法，升级到1.3解决键盘崩溃的问题
+        force 'androidx.core:core:1.13.0'
+        force 'androidx.core:core-ktx:1.13.0'
+    }
+}
+    // 强制所有子项目使用 Java 8（最兼容的版本）
+    afterEvaluate {
+        if (project.hasProperty("android")) {
+            android {
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_1_8
+                    targetCompatibility JavaVersion.VERSION_1_8
+                }
+                // 只有应用项目才配置kotlinOptions，库项目不支持
+                if (project.plugins.hasPlugin('com.android.application')) {
+                    kotlinOptions {
+                        jvmTarget = '1.8'
+                    }
+                }
+            }
+
+            // 为所有Kotlin编译任务配置JVM Toolchain
+            tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                kotlinOptions {
+                    jvmTarget = '1.8'
+                }
+            }
+        }
+    }
+}
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}
+
